@@ -1,0 +1,262 @@
+// prisma/schema.prisma
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  HOSPITAL_ADMIN
+  DOCTOR
+  USER
+}
+
+enum ConsultationType {
+  ONLINE
+  OFFLINE
+}
+
+enum ConsultationStatus {
+  PENDING
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+  RESCHEDULED
+}
+
+enum HospitalType {
+  MULTI_SPECIALITY
+  NORMAL
+  CLINIC
+}
+
+enum HospitalStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum DoctorStatus {
+  ACTIVE
+  INACTIVE
+  UNAVAILABLE
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+enum SettlementStatus {
+  PENDING
+  SETTLED
+}
+
+model User {
+  id              String    @id @default(auto()) @map("_id") @db.ObjectId
+  email           String    @unique
+  phone           String    @unique
+  password        String
+  name            String
+  role            UserRole  @default(USER)
+  avatar          String?
+  address         String?
+  dateOfBirth     DateTime?
+  gender          String?
+  bloodGroup      String?
+  isActive        Boolean   @default(true)
+  lastLogin       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  consultations   Consultation[]
+  familyMembers   FamilyMember[]
+  emergencyAlerts EmergencyAlert[]
+  payments        Payment[]
+}
+
+model FamilyMember {
+  id          String    @id @default(auto()) @map("_id") @db.ObjectId
+  userId      String    @db.ObjectId
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  relation    String
+  phone       String
+  dateOfBirth DateTime?
+  gender      String?
+  bloodGroup  String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  consultations Consultation[]
+}
+
+model SuperAdmin {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  email     String   @unique
+  password  String
+  name      String
+  phone     String?
+  avatar    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Hospital {
+  id                 String         @id @default(auto()) @map("_id") @db.ObjectId
+  hospitalId         String         @unique
+  name               String
+  email              String         @unique
+  password           String
+  phone              String
+  address            String
+  locationLink       String?
+  latitude           Float?
+  longitude          Float?
+  state              String
+  district           String
+  city               String
+  pincode            String
+  type               HospitalType
+  website            String?
+  description        String?
+  facilities         String[]
+  timings            Json?
+  status             HospitalStatus @default(ACTIVE)
+  emergencyService   Boolean        @default(false)
+  onlineConsultation Boolean        @default(false)
+  logo               String?
+  images             String[]
+  bankDetails        Json?
+  lastActiveAt       DateTime       @default(now())
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  doctors         Doctor[]
+  consultations   Consultation[]
+  revenues        Revenue[]
+  emergencyAlerts EmergencyAlert[]
+  settlements     Settlement[]
+}
+
+model Doctor {
+  id               String       @id @default(auto()) @map("_id") @db.ObjectId
+  doctorId         String       @unique
+  hospitalId       String       @db.ObjectId
+  hospital         Hospital     @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  email            String       @unique
+  password         String
+  name             String
+  phone            String
+  address          String?
+  specializations  String[]
+  qualification    String
+  experience       Int
+  consultationFee  Float
+  bloodGroup       String?
+  avatar           String?
+  dutyTiming       Json?
+  status           DoctorStatus @default(ACTIVE)
+  unavailableDates Json?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  consultations Consultation[]
+}
+
+model Specialization {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  name        String   @unique
+  icon        String?
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Consultation {
+  id              String             @id @default(auto()) @map("_id") @db.ObjectId
+  consultationId  String             @unique
+  userId          String             @db.ObjectId
+  user            User               @relation(fields: [userId], references: [id])
+  familyMemberId  String?            @db.ObjectId
+  familyMember    FamilyMember?      @relation(fields: [familyMemberId], references: [id])
+  hospitalId      String             @db.ObjectId
+  hospital        Hospital           @relation(fields: [hospitalId], references: [id])
+  doctorId        String             @db.ObjectId
+  doctor          Doctor             @relation(fields: [doctorId], references: [id])
+  type            ConsultationType
+  status          ConsultationStatus @default(PENDING)
+  dateTime        DateTime
+  description     String?
+  meetLink        String?
+  statusChangedBy String?
+  statusChangedAt DateTime?
+  rescheduledFrom DateTime?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  payment Payment?
+}
+
+model Payment {
+  id                String        @id @default(auto()) @map("_id") @db.ObjectId
+  paymentId         String        @unique
+  consultationId    String        @unique @db.ObjectId
+  consultation      Consultation  @relation(fields: [consultationId], references: [id])
+  userId            String        @db.ObjectId
+  user              User          @relation(fields: [userId], references: [id])
+  amount            Float
+  razorpayOrderId   String?
+  razorpayPaymentId String?
+  razorpaySignature String?
+  status            PaymentStatus @default(PENDING)
+  retryCount        Int           @default(0)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+}
+
+model Revenue {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  hospitalId String   @db.ObjectId
+  hospital   Hospital @relation(fields: [hospitalId], references: [id])
+  amount     Float
+  weekStart  DateTime
+  weekEnd    DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model Settlement {
+  id            String           @id @default(auto()) @map("_id") @db.ObjectId
+  hospitalId    String           @db.ObjectId
+  hospital      Hospital         @relation(fields: [hospitalId], references: [id])
+  amount        Float
+  weekStart     DateTime
+  weekEnd       DateTime
+  status        SettlementStatus @default(PENDING)
+  settledAt     DateTime?
+  transactionId String?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+}
+
+model EmergencyAlert {
+  id         String    @id @default(auto()) @map("_id") @db.ObjectId
+  userId     String    @db.ObjectId
+  user       User      @relation(fields: [userId], references: [id])
+  hospitalId String    @db.ObjectId
+  hospital   Hospital  @relation(fields: [hospitalId], references: [id])
+  latitude   Float
+  longitude  Float
+  address    String?
+  status     String    @default("ALERTED")
+  attendedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+}

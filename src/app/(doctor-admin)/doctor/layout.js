@@ -1,0 +1,425 @@
+// src/app/(doctor-admin)/doctor/layout.js
+'use client';
+
+import { useState, useEffect } from 'react';
+import { useRouter, usePathname } from 'next/navigation';
+import Link from 'next/link';
+import { motion, AnimatePresence } from 'framer-motion';
+import {
+  IoGrid,
+  IoCalendar,
+  IoVideocam,
+  IoPerson,
+  IoLogOut,
+  IoMenu,
+  IoClose,
+  IoChevronDown,
+  IoNotifications,
+  IoSettings,
+} from 'react-icons/io5';
+import { FaUserMd, FaCalendarAlt, FaHeartbeat } from 'react-icons/fa';
+import toast from 'react-hot-toast';
+import { useAuthStore } from '@/store/useStore';
+import { useProtectedRoute } from '@/hooks/useProtectedRoute';
+
+// Menu items for doctor
+const menuItems = [
+  { 
+    name: 'Dashboard', 
+    href: '/doctor/dashboard', 
+    icon: IoGrid,
+    description: 'Overview & Statistics'
+  },
+  { 
+    name: 'Online Consultations', 
+    href: '/doctor/online-consultations', 
+    icon: IoVideocam,
+    description: 'Video Consultations'
+  },
+  { 
+    name: 'Consultations', 
+    href: '/doctor/consultations', 
+    icon: IoCalendar,
+    description: 'In-Hospital Visits'
+  },
+  { 
+    name: 'Calendar', 
+    href: '/doctor/calendar', 
+    icon: FaCalendarAlt,
+    description: 'Manage Schedule'
+  },
+  { 
+    name: 'Profile', 
+    href: '/doctor/profile', 
+    icon: IoPerson,
+    description: 'My Profile'
+  },
+];
+
+// Loading Component
+function PageLoader() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-gray-50">
+      <div className="flex flex-col items-center gap-4">
+        <div className="w-12 h-12 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin" />
+        <p className="text-gray-500 text-sm">Loading...</p>
+      </div>
+    </div>
+  );
+}
+
+export default function DoctorAdminLayout({ children }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const { user, logout } = useAuthStore();
+  const { isLoading, isAuthorized } = useProtectedRoute(['DOCTOR']);
+  
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [profileDropdown, setProfileDropdown] = useState(false);
+  const [doctorData, setDoctorData] = useState(null);
+
+  // Fetch doctor data
+  useEffect(() => {
+    const fetchDoctorData = async () => {
+      try {
+        const response = await fetch('/api/auth/me');
+        if (response.ok) {
+          const data = await response.json();
+          setDoctorData(data.user);
+        }
+      } catch (error) {
+        console.error('Failed to fetch doctor data:', error);
+      }
+    };
+
+    if (isAuthorized) {
+      fetchDoctorData();
+    }
+  }, [isAuthorized]);
+
+  // Handle logout
+  const handleLogout = async () => {
+    try {
+      await logout();
+      toast.success('Logged out successfully');
+      router.push('/login');
+    } catch (error) {
+      toast.error('Failed to logout');
+    }
+  };
+
+  // Close dropdown
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (profileDropdown && !event.target.closest('.profile-dropdown')) {
+        setProfileDropdown(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [profileDropdown]);
+
+  if (isLoading) {
+    return <PageLoader />;
+  }
+
+  if (!isAuthorized) {
+    return <PageLoader />;
+  }
+
+  const displayName = doctorData?.name || user?.name || 'Doctor';
+  const displayEmail = doctorData?.email || user?.email || '';
+  const hospitalName = doctorData?.hospital?.name || '';
+  const specializations = doctorData?.specializations || [];
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      {/* Desktop Sidebar */}
+      <motion.aside
+        initial={false}
+        animate={{ width: sidebarOpen ? 280 : 80 }}
+        transition={{ duration: 0.3, ease: 'easeInOut' }}
+        className="fixed left-0 top-0 bottom-0 z-40 bg-white border-r border-gray-200 hidden lg:block shadow-sm"
+      >
+        <div className="flex flex-col h-full">
+          {/* Logo */}
+          <div className="flex items-center gap-3 px-6 py-5 border-b border-gray-100">
+            <motion.div 
+              whileHover={{ rotate: 360 }}
+              transition={{ duration: 0.5 }}
+              className="w-10 h-10 rounded-xl bg-gradient-to-r from-blue-500 to-cyan-600 flex items-center justify-center flex-shrink-0 shadow-lg"
+            >
+              <FaUserMd className="w-5 h-5 text-white" />
+            </motion.div>
+            <AnimatePresence>
+              {sidebarOpen && (
+                <motion.div
+                  initial={{ opacity: 0, width: 0 }}
+                  animate={{ opacity: 1, width: 'auto' }}
+                  exit={{ opacity: 0, width: 0 }}
+                  transition={{ duration: 0.2 }}
+                  className="overflow-hidden"
+                >
+                  <p className="font-bold text-gray-900 whitespace-nowrap">
+                    Dr. {displayName}
+                  </p>
+                  <p className="text-xs text-gray-500 whitespace-nowrap">Doctor Panel</p>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
+          {/* Navigation */}
+          <nav className="flex-1 overflow-y-auto py-6 px-3">
+            <ul className="space-y-1">
+              {menuItems.map((item, index) => {
+                const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
+                return (
+                  <motion.li 
+                    key={item.name}
+                    initial={{ opacity: 0, x: -20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: index * 0.05 }}
+                  >
+                    <Link
+                      href={item.href}
+                      className={`sidebar-link group relative ${isActive ? 'active' : ''}`}
+                      title={!sidebarOpen ? item.name : ''}
+                    >
+                      <item.icon className="w-5 h-5 flex-shrink-0" />
+                      <AnimatePresence>
+                        {sidebarOpen && (
+                          <motion.span
+                            initial={{ opacity: 0, width: 0 }}
+                            animate={{ opacity: 1, width: 'auto' }}
+                            exit={{ opacity: 0, width: 0 }}
+                            className="whitespace-nowrap overflow-hidden"
+                          >
+                            {item.name}
+                          </motion.span>
+                        )}
+                      </AnimatePresence>
+                      
+                      {!sidebarOpen && (
+                        <div className="absolute left-full ml-2 px-2 py-1 bg-gray-900 text-white text-sm rounded-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all whitespace-nowrap z-50">
+                          {item.name}
+                        </div>
+                      )}
+                    </Link>
+                  </motion.li>
+                );
+              })}
+            </ul>
+          </nav>
+
+          {/* User Info & Logout */}
+          <div className="p-3 border-t border-gray-100">
+            {sidebarOpen && (
+              <div className="px-3 py-2 mb-2">
+                <p className="text-sm font-medium text-gray-900 truncate">Dr. {displayName}</p>
+                <p className="text-xs text-gray-500 truncate">{hospitalName}</p>
+              </div>
+            )}
+            <button
+              onClick={handleLogout}
+              className="sidebar-link w-full text-red-500 hover:bg-red-50 hover:text-red-600"
+              title={!sidebarOpen ? 'Logout' : ''}
+            >
+              <IoLogOut className="w-5 h-5 flex-shrink-0" />
+              <AnimatePresence>
+                {sidebarOpen && (
+                  <motion.span
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    className="whitespace-nowrap"
+                  >
+                    Logout
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </button>
+          </div>
+        </div>
+      </motion.aside>
+
+      {/* Mobile Sidebar */}
+      <AnimatePresence>
+        {mobileMenuOpen && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40 lg:hidden"
+              onClick={() => setMobileMenuOpen(false)}
+            />
+            <motion.aside
+              initial={{ x: -280 }}
+              animate={{ x: 0 }}
+              exit={{ x: -280 }}
+              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+              className="fixed left-0 top-0 bottom-0 w-72 bg-white z-50 lg:hidden shadow-xl"
+            >
+              <div className="flex flex-col h-full">
+                <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-gradient-to-r from-blue-500 to-cyan-600 flex items-center justify-center">
+                      <FaUserMd className="w-5 h-5 text-white" />
+                    </div>
+                    <div>
+                      <p className="font-bold text-gray-900">Dr. {displayName}</p>
+                      <p className="text-xs text-gray-500">Doctor Panel</p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="p-2 hover:bg-gray-100 rounded-lg"
+                  >
+                    <IoClose className="w-6 h-6 text-gray-500" />
+                  </button>
+                </div>
+
+                <nav className="flex-1 overflow-y-auto py-6 px-3">
+                  <ul className="space-y-1">
+                    {menuItems.map((item) => {
+                      const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
+                      return (
+                        <li key={item.name}>
+                          <Link
+                            href={item.href}
+                            onClick={() => setMobileMenuOpen(false)}
+                            className={`sidebar-link ${isActive ? 'active' : ''}`}
+                          >
+                            <item.icon className="w-5 h-5" />
+                            <span>{item.name}</span>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </nav>
+
+                <div className="p-3 border-t border-gray-100">
+                  <div className="px-3 py-2 mb-2">
+                    <p className="text-sm font-medium text-gray-900">Dr. {displayName}</p>
+                    <p className="text-xs text-gray-500 truncate">{hospitalName}</p>
+                  </div>
+                  <button
+                    onClick={handleLogout}
+                    className="sidebar-link w-full text-red-500 hover:bg-red-50"
+                  >
+                    <IoLogOut className="w-5 h-5" />
+                    <span>Logout</span>
+                  </button>
+                </div>
+              </div>
+            </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* Main Content */}
+      <div
+        className={`transition-all duration-300 ${
+          sidebarOpen ? 'lg:ml-[280px]' : 'lg:ml-20'
+        }`}
+      >
+        {/* Header */}
+        <header className="sticky top-0 z-30 bg-white/80 backdrop-blur-lg border-b border-gray-100">
+          <div className="flex items-center justify-between px-4 lg:px-8 py-4">
+            <div className="flex items-center gap-4">
+              <button
+                onClick={() => setMobileMenuOpen(true)}
+                className="p-2 hover:bg-gray-100 rounded-lg lg:hidden"
+              >
+                <IoMenu className="w-6 h-6 text-gray-600" />
+              </button>
+              <button
+                onClick={() => setSidebarOpen(!sidebarOpen)}
+                className="p-2 hover:bg-gray-100 rounded-lg hidden lg:block"
+              >
+                <IoMenu className="w-6 h-6 text-gray-600" />
+              </button>
+              <div className="hidden md:block">
+                <h1 className="text-lg font-semibold text-gray-900">
+                  Welcome, Dr. {displayName}
+                </h1>
+                <p className="text-sm text-gray-500">
+                  {specializations.length > 0 ? specializations.join(', ') : 'Doctor Dashboard'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <button className="relative p-2 hover:bg-gray-100 rounded-xl">
+                <IoNotifications className="w-6 h-6 text-gray-600" />
+                <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-white"></span>
+              </button>
+
+              <div className="relative profile-dropdown">
+                <button
+                  onClick={() => setProfileDropdown(!profileDropdown)}
+                  className="flex items-center gap-3 p-2 hover:bg-gray-100 rounded-xl"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-r from-blue-500 to-cyan-600 flex items-center justify-center shadow-md">
+                    <span className="text-white font-semibold">
+                      {displayName?.charAt(0)?.toUpperCase() || 'D'}
+                    </span>
+                  </div>
+                  <IoChevronDown className={`w-4 h-4 text-gray-400 hidden md:block transition-transform ${profileDropdown ? 'rotate-180' : ''}`} />
+                </button>
+
+                <AnimatePresence>
+                  {profileDropdown && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                      className="absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-lg border border-gray-100 py-1 z-50"
+                    >
+                      <div className="px-4 py-3 border-b border-gray-100">
+                        <p className="font-medium text-gray-900">Dr. {displayName}</p>
+                        <p className="text-sm text-gray-500 truncate">{displayEmail}</p>
+                        <span className="inline-block mt-1 text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">
+                          Doctor
+                        </span>
+                      </div>
+                      <Link
+                        href="/doctor/profile"
+                        className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                        onClick={() => setProfileDropdown(false)}
+                      >
+                        <IoSettings className="w-4 h-4" />
+                        Profile Settings
+                      </Link>
+                      <button
+                        onClick={handleLogout}
+                        className="flex items-center gap-2 w-full px-4 py-2 text-sm text-red-600 hover:bg-red-50"
+                      >
+                        <IoLogOut className="w-4 h-4" />
+                        Logout
+                      </button>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        {/* Page Content */}
+        <main className="p-4 lg:p-8">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3 }}
+          >
+            {children}
+          </motion.div>
+        </main>
+      </div>
+    </div>
+  );
+}
